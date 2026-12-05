@@ -34,9 +34,6 @@ test("allocates the demo by priority and request number", () => {
   });
   assert.deepEqual(initial.requests.find(({ id }) => id === "R102").deficits, { CORD: 2, ONT: 2 });
   assert.deepEqual(initial.freeStock, { CORD: 2, ONT: 2, ADAPTER: 1 });
-
-  const exported = JSON.parse(serializeReservations(initial));
-  assert.deepEqual(exported, { stock: initial.freeStock, requests: initial.requests });
 });
 
 test("cancels the demo reserve without changing its previous state", () => {
@@ -54,7 +51,6 @@ test("cancels the demo reserve without changing its previous state", () => {
   });
   assert.deepEqual(state.freeStock, { CORD: 0, ONT: 1, ADAPTER: 0 });
   assert.ok(state.requests.every(({ deficits }) => Object.keys(deficits).length === 0));
-  assert.deepEqual(JSON.parse(serializeReservations(state)), { stock: state.freeStock, requests: state.requests });
   assert.throws(() => cancelReservation(state, "R101"), /нет действующего резерва/u);
 });
 
@@ -84,8 +80,8 @@ test("issues every reserved position without deducting it from free stock again"
   assert.deepEqual(accountedStock, JSON.parse(demo).stock);
 
   const exported = JSON.parse(serializeReservations(state));
-  assert.deepEqual(exported, { stock: state.freeStock, requests: state.requests });
-  assert.equal(exported.requests.find(({ id }) => id === "R101").status, "issued");
+  assert.deepEqual(exported.free_stock, state.freeStock);
+  assert.deepEqual(exported.requests.find(({ id }) => id === "R101"), { id: "R101", status: "issued", shortages: {} });
   items.CORD = 0;
   assert.equal(state.requests.find(({ id }) => id === "R101").items.CORD, 2);
 });

@@ -9,6 +9,10 @@ import { createApiHandler } from "../server/http.mjs";
 import { createWorkspaceStore } from "../server/store.mjs";
 
 const demo = await readFile(new URL("./fixtures/sample.input.json", import.meta.url), "utf8");
+const [expectedBeforeCancel, expectedAfterCancel] = await Promise.all(
+  ["expected_before_cancel.json", "expected_after_cancel_R101.json"].map(async (name) =>
+    JSON.parse(await readFile(new URL("./fixtures/" + name, import.meta.url), "utf8"))),
+);
 
 async function createFixture(t) {
   const directory = await mkdtemp(join(tmpdir(), "dispatcher-api-test-"));
@@ -110,7 +114,7 @@ test("imports, reallocates, issues, and exports the dispatcher scenario through 
 
   assert.deepEqual(await api.request("export", { revision: imported.revision }), {
     status: 200,
-    data: { stock: imported.reservation.freeStock, requests: imported.reservation.requests },
+    data: expectedBeforeCancel,
   });
 
   const cancellation = await changeRequest(api, "cancel", imported.revision, "R101");
@@ -126,11 +130,9 @@ test("imports, reallocates, issues, and exports the dispatcher scenario through 
   assert.equal(cancel.requestId, "R101");
   assert.deepEqual(cancel.newlyReserved, ["R102"]);
 
-  const originalResult = await api.request("export", { revision: cancelled.revision });
-  assert.equal(originalResult.status, 200);
-  assert.deepEqual(originalResult.data, {
-    stock: { CORD: 0, ONT: 1, ADAPTER: 0 },
-    requests: cancelled.reservation.requests,
+  assert.deepEqual(await api.request("export", { revision: cancelled.revision }), {
+    status: 200,
+    data: expectedAfterCancel,
   });
 
   const issuance = await changeRequest(api, "issue", cancelled.revision, "R102");
@@ -147,7 +149,12 @@ test("imports, reallocates, issues, and exports the dispatcher scenario through 
 
   assert.deepEqual(await api.request("export"), {
     status: 200,
-    data: { stock: issued.reservation.freeStock, requests: issued.reservation.requests },
+    data: {
+      ...expectedAfterCancel,
+      requests: expectedAfterCancel.requests.map((request) => request.id === "R102"
+        ? { ...request, status: "issued" }
+        : request),
+    },
   });
 });
 

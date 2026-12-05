@@ -204,5 +204,9 @@ export function issueMaterials(
 }
 
 export function serializeReservations(state: ReservationState): string {
-  return `${JSON.stringify({ stock: state.freeStock, requests: state.requests }, null, 2)}\n`;
+  const requests = state.requests
+    .map(({ id, status, deficits }) => ({ id, status, shortages: deficits }))
+    .sort((left, right) => compareText(left.id, right.id));
+
+  return `${JSON.stringify({ requests, free_stock: state.freeStock }, null, 2)}\n`;
 }
