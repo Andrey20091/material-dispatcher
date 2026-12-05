@@ -161,17 +161,29 @@ test("imports, reallocates, issues, and exports the dispatcher scenario through 
 test("rejects unsuccessful imports without modifying the workspace or journal", async (t) => {
   const api = await (await createFixture(t)).open();
   const imported = await loadDemo(api);
+  const invalidIdentifierMessage = /пробел|управляющ/iu;
+  const oneRequest = (id = "R1", items = { A: 1 }, stock = { A: 1 }) =>
+    JSON.stringify({ stock, requests: [{ id, priority: 1, items }] });
   const invalidFiles = [
-    "{",
-    JSON.stringify({ stock: { A: 1 }, requests: [{ id: "R1", priority: 1, items: { B: 1 } }] }),
-    Buffer.from([0x7b, 0xff, 0x7d]),
+    ["invalid JSON", "{"],
+    ["unknown material", oneRequest("R1", { B: 1 })],
+    ["invalid UTF-8", Buffer.from([0x7b, 0xff, 0x7d])],
+    ["empty request items", oneRequest("R1", {})],
+    ["leading space in request ID", oneRequest(" R1"), invalidIdentifierMessage],
+    ["trailing space in request ID", oneRequest("R1 "), invalidIdentifierMessage],
+    ["interior space in request ID", oneRequest("R 1"), invalidIdentifierMessage],
+    ["nonbreaking space in request ID", oneRequest("R\u00a01"), invalidIdentifierMessage],
+    ["escape character in request ID", oneRequest("R\u001b1"), invalidIdentifierMessage],
+    ["space in an unrequested stock code", oneRequest("R1", { A: 1 }, { A: 1, "B B": 1 }), invalidIdentifierMessage],
+    ["tab in a request's material code", oneRequest("R1", { "A\tB": 1 }), invalidIdentifierMessage],
   ];
 
-  for (const body of invalidFiles) {
+  for (const [name, body, expectedMessage] of invalidFiles) {
     const response = await api.request("import", { method: "POST", revision: imported.revision, body });
-    assert.equal(response.status, 400);
-    assert.ok(response.data.message);
-    assert.deepEqual((await api.request("workspace")).data, imported);
+    assert.equal(response.status, 400, name);
+    assert.ok(response.data.message, name);
+    if (expectedMessage) assert.match(response.data.message, expectedMessage, name);
+    assert.deepEqual((await api.request("workspace")).data, imported, name);
   }
 });
 

@@ -117,6 +117,21 @@ test("skips incomplete reservations and calculates shortages against final free 
   assert.throws(() => cancelReservation(state, "R2"), /нет действующего резерва/u);
 });
 
+test("allocates by exact numeric suffix and exports by lexicographic identifier", () => {
+  const ids = ["A9007199254740993", "Z2", "R10", "R2", "A", "Z9007199254740992", "R02"];
+  const state = load({ MATERIAL: 5 }, ids.map((id) => request(id, 1, { MATERIAL: 1 })));
+
+  assert.deepEqual(state.requests.map(({ id }) => id), [
+    "R02", "R2", "Z2", "R10", "Z9007199254740992", "A9007199254740993", "A",
+  ]);
+  assert.deepEqual(state.requests.filter(({ status }) => status === "reserved").map(({ id }) => id), [
+    "R02", "R2", "Z2", "R10", "Z9007199254740992",
+  ]);
+  assert.deepEqual(JSON.parse(serializeReservations(state)).requests.map(({ id }) => id), [
+    "A", "A9007199254740993", "R02", "R10", "R2", "Z2", "Z9007199254740992",
+  ]);
+});
+
 test("redistributes only among waiting requests in allocation order", () => {
   const initial = load({ A: 4, B: 1 }, [
     request("R1", 1, { A: 4 }),
@@ -143,15 +158,23 @@ test("rejects malformed or invalid input with specific errors", () => {
   const invalidCases = [
     [() => importReservations("not JSON"), /некорректный JSON/u],
     [() => importReservations("[]"), /«stock» и «requests»/u],
+    [() => importReservations('{"requests":[]}'), /«stock»/u],
+    [() => importReservations('{"stock":{}}'), /«requests»/u],
     [() => load([], []), /«stock»/u],
     [() => load({}, {}), /массив заявок/u],
     [() => load({ A: -1 }, []), /от 0/u],
     [() => load({ A: 1.5 }, []), /от 0/u],
     [() => load({ A: Number.MAX_SAFE_INTEGER + 1 }, []), /диапазоне точных целых чисел/u],
     [() => load({ A: 1 }, [request("", 1, { A: 1 })]), /идентификатор/u],
+    [() => load({ A: 1 }, [request(undefined, 1, { A: 1 })]), /идентификатор/u],
     [() => load({ A: 1 }, [request("R1", 1, [])]), /объект с кодами/u],
+    [() => load({ A: 1 }, [request("R1", 1, undefined)]), /объект с кодами/u],
+    [() => load({ A: 1 }, [request("R1", 1, {})]), /укажите хотя бы один материал/iu],
     [() => load({ A: 1 }, [request("R1", 4, { A: 1 })]), /приоритет/u],
+    [() => load({ A: 1 }, [request("R1", undefined, { A: 1 })]), /приоритет/u],
     [() => load({ A: 1 }, [request("R1", 1, { A: 0 })]), /положительным/u],
+    [() => load({ A: 1 }, [request("R1", 1, { A: -1 })]), /положительным/u],
+    [() => load({ A: 1 }, [request("R1", 1, { A: 0.5 })]), /положительным/u],
     [() => load({ A: 1 }, [request("R1", 1, { A: "1" })]), /положительным/u],
     [() => load({ A: 1 }, [request("R1", 1, { B: 1 })]), /материал «B»/iu],
     [() => load({ A: 1 }, [request("R1", 1, { constructor: 1 })]), /отсутствует/u],
@@ -159,6 +182,23 @@ test("rejects malformed or invalid input with specific errors", () => {
   ];
 
   for (const [run, reason] of invalidCases) assert.throws(run, reason);
+});
+
+test("rejects spaces and control characters anywhere in request IDs or material codes", () => {
+  const invalidKeys = [" AB", "AB ", "A B", "A\tB", "A\u00A0B", "A\u0000B", "A\u007FB"];
+  const reason = /не может содержать пробелы или управляющие символы/u;
+
+  for (const key of invalidKeys) {
+    const printedKey = JSON.stringify(key);
+    assert.throws(() => load({ A: 1 }, [request(key, 1, { A: 1 })]), reason, `ID ${printedKey}`);
+    assert.throws(() => load({ [key]: 1 }, []), reason, `Stock code ${printedKey}`);
+    assert.throws(() => load({ A: 1 }, [request("R1", 1, { [key]: 1 })]), reason, `Item code ${printedKey}`);
+  }
+});
+
+test("allows an empty dataset without any demand", () => {
+  assert.deepEqual(load({}, []), { freeStock: {}, requests: [] });
+  assert.deepEqual(load({ A: 0 }, []), { freeStock: { A: 0 }, requests: [] });
 });
 
 test("handles zero stock, a UTF-8 BOM, and material codes matching JavaScript property names", () => {

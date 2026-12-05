@@ -20,6 +20,7 @@ export type ReservationState = {
 const MAX_REQUESTS = 500;
 const MAX_MATERIALS = 100;
 const MAX_REQUEST_ITEMS = 20;
+const INVALID_IDENTIFIER_CHARACTERS = /[\s\p{Cc}]/u;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -44,6 +45,9 @@ function readAmounts(
     if (!code.trim()) {
       throw new Error(`${location}: код материала не может быть пустым.`);
     }
+    if (INVALID_IDENTIFIER_CHARACTERS.test(code)) {
+      throw new Error(`${location}: код материала не может содержать пробелы или управляющие символы.`);
+    }
     if (typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < minimum) {
       const expected = minimum === 0 ? "целым числом от 0" : "положительным целым числом";
       throw new Error(`${location}: количество материала «${code}» должно быть ${expected} в диапазоне точных целых чисел.`);
@@ -66,6 +70,9 @@ function readRequests(value: unknown, stock: MaterialAmounts): RequestState[] {
       throw new Error(`У заявки № ${index + 1} нужен непустой текстовый идентификатор «id».`);
     }
     const { id, priority } = request;
+    if (INVALID_IDENTIFIER_CHARACTERS.test(id)) {
+      throw new Error(`У заявки № ${index + 1} идентификатор «id» не может содержать пробелы или управляющие символы.`);
+    }
     if (ids.has(id)) {
       throw new Error(`Идентификатор заявки «${id}» встречается несколько раз.`);
     }
@@ -75,7 +82,11 @@ function readRequests(value: unknown, stock: MaterialAmounts): RequestState[] {
       throw new Error(`У заявки «${id}» приоритет должен быть равен 1, 2 или 3.`);
     }
     const items = readAmounts(request.items, `Заявка «${id}»`, MAX_REQUEST_ITEMS, 1);
-    for (const code of Object.keys(items)) {
+    const itemCodes = Object.keys(items);
+    if (itemCodes.length === 0) {
+      throw new Error(`Заявка «${id}»: укажите хотя бы один материал.`);
+    }
+    for (const code of itemCodes) {
       if (!Object.hasOwn(stock, code)) {
         throw new Error(`Материал «${code}» из заявки «${id}» отсутствует в списке остатков.`);
       }
