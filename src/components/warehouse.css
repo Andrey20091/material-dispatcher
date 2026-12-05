@@ -1,0 +1,63 @@
+.warehouse-inventory {
+  width: min(100%, 51rem);
+  margin-top: var(--space-4);
+}
+
+.warehouse-inventory tr > :first-child { width: 39%; }
+
+.warehouse-inventory [data-balance],
+.warehouse-detail-requests tr > :last-child { text-align: right; }
+
+.warehouse-inventory td[data-balance="free"] {
+  background: color-mix(in srgb, var(--selection) 60%, var(--surface));
+  color: var(--violet);
+  font-weight: 720;
+}
+
+.warehouse-link {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2rem;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius);
+  color: var(--violet);
+  text-align: left;
+}
+
+.warehouse-link span { min-width: 0; overflow-wrap: anywhere; }
+.warehouse-link svg { flex: 0 0 auto; }
+.warehouse-link:hover span { text-decoration: underline; text-underline-offset: 0.18em; }
+.warehouse-detail-body { padding-bottom: var(--space-5); }
+
+.warehouse-detail-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-5) 0;
+}
+
+.warehouse-detail-totals > div {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--quiet);
+  overflow-wrap: anywhere;
+}
+
+.warehouse-detail-totals [data-balance="free"] { background: var(--selection); }
+.warehouse-detail-totals [data-balance="reserved"] { background: var(--reserved-fill); }
+.warehouse-detail-totals [data-balance="issued"] { background: var(--issued-fill); }
+.warehouse-detail-totals dt { color: var(--muted-ink); font-size: 0.75rem; }
+.warehouse-detail-totals dd { font-size: 1.125rem; font-weight: 720; font-variant-numeric: tabular-nums; }
+.warehouse-detail-body h3 { margin-bottom: var(--space-3); font-weight: 720; }
+.warehouse-detail-empty { color: var(--muted-ink); font-size: 0.875rem; }
+.warehouse-detail-requests table { font-size: 0.875rem; }
+.warehouse-detail-requests tr > * { height: 2.75rem; padding: var(--space-2); }
+.warehouse-detail-requests thead th { font-size: 0.8125rem; }
+.warehouse-detail-requests tr > :nth-child(2) { width: 36%; }
+.warehouse-detail-requests tr > :last-child { width: 23%; }
+
+@media (width >= 64rem) {
+  .warehouse-inventory { margin-top: var(--space-6); }
+}
